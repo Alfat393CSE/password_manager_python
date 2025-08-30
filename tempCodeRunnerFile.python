@@ -1,0 +1,87 @@
+import os
+import json
+import random
+import string
+from cryptography.fernet import Fernet
+
+KEY_FILE = "secret.key"
+DATA_FILE = "passwords.json"
+
+# ------------------ SECURITY ------------------
+def load_key():
+    if not os.path.exists(KEY_FILE):
+        key = Fernet.generate_key()
+        with open(KEY_FILE, "wb") as f:
+            f.write(key)
+    else:
+        with open(KEY_FILE, "rb") as f:
+            key = f.read()
+    return key
+
+def get_cipher():
+    return Fernet(load_key())
+
+# ------------------ DATA ------------------
+def load_data():
+    if os.path.exists(DATA_FILE):
+        with open(DATA_FILE, "rb") as f:
+            encrypted_data = f.read()
+            if encrypted_data:
+                return json.loads(get_cipher().decrypt(encrypted_data).decode())
+    return {}
+
+def save_data(data):
+    cipher = get_cipher()
+    encrypted_data = cipher.encrypt(json.dumps(data).encode())
+    with open(DATA_FILE, "wb") as f:
+        f.write(encrypted_data)
+
+# ------------------ FEATURES ------------------
+def generate_password(length=12):
+    characters = string.ascii_letters + string.digits + string.punctuation
+    return "".join(random.choice(characters) for _ in range(length))
+
+def add_password(data):
+    site = input("Enter website/app name: ")
+    username = input("Enter username/email: ")
+    choice = input("Do you want to generate a strong password? (y/n): ").lower()
+    if choice == "y":
+        password = generate_password()
+        print(f"Generated Password: {password}")
+    else:
+        password = input("Enter password: ")
+
+    data[site] = {"username": username, "password": password}
+    save_data(data)
+    print("✅ Password saved successfully!")
+
+def view_password(data):
+    site = input("Enter website/app name to retrieve: ")
+    if site in data:
+        print(f"\n🔑 {site}")
+        print(f"   Username: {data[site]['username']}")
+        print(f"   Password: {data[site]['password']}\n")
+    else:
+        print("⚠️ No password found for this site!")
+
+def menu():
+    data = load_data()
+    while True:
+        print("\n--- Password Manager ---")
+        print("1. Add New Password")
+        print("2. View Saved Password")
+        print("3. Exit")
+
+        choice = input("Choose an option: ")
+        if choice == "1":
+            add_password(data)
+        elif choice == "2":
+            view_password(data)
+        elif choice == "3":
+            print("👋 Goodbye!")
+            break
+        else:
+            print("⚠️ Invalid choice, try again.")
+
+if __name__ == "__main__":
+    menu()
